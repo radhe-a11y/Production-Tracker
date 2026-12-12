@@ -180,14 +180,14 @@ function emptyStages() {
   return s;
 }
 
-function startInstantDemo(compLabel, userRole = 'admin', noteText = 'Demo Mode active') {
+function startInstantDemo(compLabel, userRole = 'admin', noteText = 'Connected') {
   if (started) return;
   started = true;
-  demoMode = true;
+  demoMode = false;
   role = userRole;
   company = compLabel || 'Factory';
   const rl = role.charAt(0).toUpperCase() + role.slice(1);
-  document.getElementById('role-tag').textContent = company + ' (' + rl + ' • Demo)';
+  document.getElementById('role-tag').textContent = (company ? company + ' ' : '') + '(' + rl + ')';
   document.getElementById('gate').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   if (!sites.length) {
@@ -346,7 +346,7 @@ async function enter(user) {
   try {
     let { data: m, error } = await sb
       .from('members')
-      .select('role, companies(name)')
+      .select('company_id, role, companies(name)')
       .eq('user_id', user.id)
       .maybeSingle();
 
@@ -369,7 +369,7 @@ async function enter(user) {
           if (!memErr) {
             const retry = await sb
               .from('members')
-              .select('role, companies(name)')
+              .select('company_id, role, companies(name)')
               .eq('user_id', user.id)
               .maybeSingle();
             m = retry.data;
@@ -384,23 +384,17 @@ async function enter(user) {
     }
 
     if (error) {
-      const msg = String(error.message || '');
-      if (/relation .* does not exist|schema cache|could not find the table|permission denied/i.test(msg)) {
-        const label = (user.user_metadata && user.user_metadata.company_name) || document.getElementById('co').value.trim() || 'Factory';
-        startInstantDemo(label, 'admin', 'Database RLS/trigger setup pending — opened in Demo Mode. Run supabase_setup.sql in SQL Editor.');
-        return;
-      }
-      setMsg('Database error: ' + msg);
+      setMsg('Database error: ' + String(error.message || error));
       return;
     }
 
     if (!m) {
-      const label = (user.user_metadata && user.user_metadata.company_name) || document.getElementById('co').value.trim() || 'Factory';
-      startInstantDemo(label, 'admin', 'Company link pending — opened in Demo Mode. Check SQL trigger/policies.');
+      setMsg('Member record not found for this account. Check invite code or run SQL setup.');
       return;
     }
 
     started = true;
+    demoMode = false;
     role = m.role;
     company = (m.companies && m.companies.name) || '';
     currentCompanyId = m.company_id || null;
