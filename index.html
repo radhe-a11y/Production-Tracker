@@ -427,7 +427,7 @@ async function loadTeam() {
       sb.from('invites').select('code, role, expires_at').is('used_by', null).gt('expires_at', new Date().toISOString())
     ]);
     let h = '<b>Members</b><br>' + ((m.data || []).map(x => esc((x.email || '').replace(/@factory-account\.com$/i, '')) + ' — ' + esc(x.role)).join('<br>') || 'None');
-    h += '<br><b>Open invite codes</b> (one-time, valid 7 days)<br>' + ((i.data || []).map(x => '<code>' + esc(x.code) + '</code> — ' + esc(x.role)).join('<br>') || 'None');
+    h += '<br><b>Open invite codes</b> (one-time, valid 1 year)<br>' + ((i.data || []).map(x => '<code>' + esc(x.code) + '</code> — ' + esc(x.role)).join('<br>') || 'None');
     document.getElementById('team-list').innerHTML = h;
   } catch (err) {
     setStatus('Team load failed: ' + (err && err.message ? err.message : String(err)), true);
