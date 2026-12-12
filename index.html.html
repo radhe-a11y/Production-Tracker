@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Production Tracker</title>
+<style>
+:root{--bg:#f5f4f1;--card:#ffffff;--ink:#1f1c19;--sub:#6b645c;--line:#e6e2dc;--accent:#b5502e;--ok:#3a7d44;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#181513;--card:#231f1c;--ink:#f2ede7;--sub:#a89f95;--line:#332e29;}}
+:root[data-theme="dark"]{--bg:#181513;--card:#231f1c;--ink:#f2ede7;--sub:#a89f95;--line:#332e29;}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:-apple-system,Segoe UI,Roboto,sans-serif;}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+.wrap{max-width:1600px;margin:0 auto;padding:24px 32px;}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+.item-grid{display:flex;flex-direction:column;gap:14px;}
+@media (max-width:600px){.wrap{padding:16px;} .grid{grid-template-columns:1fr;}}
+h1{font-size:20px;margin:8px 0 2px;}
+.sub{color:var(--sub);font-size:13px;margin-bottom:14px;}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;max-width:700px;}
+input{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;min-width:160px;}
+button{cursor:pointer;border:none;border-radius:8px;font-size:14px;}
+.addbtn{padding:10px 14px;background:var(--accent);color:#fff;font-weight:600;white-space:nowrap;}
+.crumb{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.back{background:var(--card);border:1px solid var(--line);padding:8px 12px;color:var(--ink);}
+.path{font-size:14px;color:var(--sub);}
+.folder{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+.folder .fname{font-weight:600;font-size:15px;}
+.folder .fname:before{content:"📁 ";}
+.del{color:var(--sub);background:none;font-size:16px;padding:0 6px;}
+.item-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;}
+.item-title{font-weight:600;font-size:15px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;}
+.table-scroll{display:flex;flex-wrap:nowrap;gap:8px;}
+@media (max-width:700px){.table-scroll{flex-wrap:wrap;} .stage-col{flex:1 1 130px;min-width:130px;}}
+.stage-col{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:8px;padding:12px 8px;text-align:center;}
+.stage-head{font-size:12px;font-weight:600;margin-bottom:8px;min-height:20px;}
+.sbtn{width:100%;padding:8px 6px;margin-top:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12px;border-radius:6px;}
+.sbtn.done{background:var(--ok);color:#fff;border-color:var(--ok);font-size:11px;}
+.empty{color:var(--sub);font-size:13px;text-align:center;padding:20px 0;}
+.status{font-size:12px;color:var(--sub);text-align:center;margin-top:4px;}
+.status.err{color:#c0392b;font-weight:600;font-size:13px;}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10;}
+#gate .box{max-width:340px;width:100%;text-align:center;}
+#gate button{width:100%;margin-top:10px;padding:12px;background:var(--accent);color:#fff;font-weight:600;}
+#gate button.sec{background:var(--card);color:var(--ink);border:1px solid var(--line);margin-top:8px;padding:9px;font-size:13px;}
+.remark{width:100%;margin-top:8px;padding:6px;font-size:11px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical;min-height:36px;}
+.rsave{width:100%;margin-top:4px;padding:5px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:11px;border-radius:6px;}
+.exportbtn{padding:10px 16px;background:var(--ink);color:var(--bg);font-weight:600;margin-bottom:14px;}
+#app{display:none;}
+select{padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;}
+#gate input{text-align:left;font-size:16px;letter-spacing:0;margin-bottom:8px;width:100%;}
+.glinks{margin-top:14px;font-size:12px;color:var(--sub);line-height:2;}
+.glinks a{color:var(--accent);cursor:pointer;margin:0 6px;white-space:nowrap;}
+.ok{color:#2e7d32 !important;}
+</style>
+</head>
+<body>
+
+<div id="gate">
+  <div class="box">
+    <h1>Production Tracker</h1>
+    <div class="sub" id="mode-title">Log in with Company Name</div>
+    <input id="g-code" placeholder="Invite code (for team)" style="display:none;">
+    <input id="co" type="text" placeholder="Company name" autocomplete="username">
+    <input id="pw" type="password" placeholder="Password (min 6 chars)" autocomplete="current-password">
+    <button id="pw-btn">Log in</button>
+    <button class="sec" id="check-btn" type="button">Check Server Status</button>
+    <div class="status err" id="pw-err"></div>
+    <div class="glinks">
+      <a data-mode="login">Log in</a>
+      <a data-mode="create">Create factory account</a><br>
+      <a data-mode="join">Join with invite code</a>
+    </div>
+  </div>
+</div>
+
+<div id="app">
+<div class="wrap">
+  <h1>Production Tracker <span id="role-tag" style="font-size:12px;font-weight:600;color:var(--accent);"></span></h1>
+  <button class="addbtn exportbtn" id="logout-btn" style="background:var(--card);color:var(--ink);border:1px solid var(--line);margin-right:8px;">Log out</button>
+  <button class="addbtn exportbtn" id="export-btn">⬇ Export to Excel</button>
+  <details id="team" style="display:none;margin-bottom:14px;">
+    <summary style="cursor:pointer;font-weight:600;">Team &amp; invites</summary>
+    <div style="margin-top:10px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <select id="inv-role"><option value="viewer">Viewer</option><option value="updater">Updater</option><option value="admin">Admin</option></select>
+        <button class="addbtn" id="inv-btn">Create invite code</button>
+      </div>
+      <div id="team-list" style="font-size:13px;color:var(--sub);line-height:1.8;"></div>
+    </div>
+  </details>
+  <div id="crumb-area"></div>
+  <div class="card" id="add-area"></div>
+  <div id="list"></div>
+  <div class="status" id="status">Loading...</div>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://meblwqyrxsvtrxwhsjxg.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_M9ObjtdA4cqSxUDWNMuJWA_Jw41KFI2";
+
+let sb = null;
+try {
+  if (window.supabase && typeof window.supabase.createClient === 'function') {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch (e) {
+  console.error('Supabase init failed:', e);
+}
+
+function makeDb() {
+  return {
+    doc(path) {
+      const [table, id] = path.split('/');
+      return {
+        async set(d) {
+          if (!sb) throw new Error('Database not ready');
+          const { error } = await sb.from(table).insert({ id, ...d });
+          if (error) throw error;
+        },
+        async delete() {
+          if (!sb) throw new Error('Database not ready');
+          const { error } = await sb.from(table).delete().eq('id', id);
+          if (error) throw error;
+        },
+        async update(p) {
+          if (!sb) throw new Error('Database not ready');
+          const stage = Object.keys(p.stages)[0];
+          const f = p.stages[stage];
+          const field = Object.keys(f)[0];
+          const { error } = await sb.rpc('set_stage_field', {
+            p_item: id,
+            p_stage: stage,
+            p_field: field,
+            p_value: f[field]
+          });
+          if (error) throw error;
+        }
+      };
+    }
+  };
+}
+
+let role = 'viewer';
+let demoMode = false;
+const STAGE_DEFS = [
+  { key: 'drawing', label: 'Drawing', type: 'sc' },
+  { key: 'cutting', label: 'Cutting', type: 'sc' },
+  { key: 'pressing', label: 'Pressing', type: 'sc' },
+  { key: 'edgebanding', label: 'Edge Banding', type: 'sc' },
+  { key: 'cnc', label: 'CNC', type: 'sc' },
+  { key: 'assemble', label: 'Assemble', type: 'sc' },
+  { key: 'paint', label: 'Paint', type: 'sc' },
+  { key: 'packing', label: 'Packing', type: 'single' },
+  { key: 'dispatch', label: 'Dispatch', type: 'single' }
+];
+
+const APP_URL = location.protocol === 'file:' ? undefined : location.origin + location.pathname;
+let mode = 'login', started = false, company = '';
+
+function companyToAuthKey(rawName) {
+  const clean = (rawName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return (clean || 'factory') + '@factory-account.com';
+}
+
+function setMsg(t, ok) {
+  const el = document.getElementById('pw-err');
+  el.textContent = t;
+  el.className = 'status ' + (ok ? 'ok' : 'err');
+}
+
+function emptyStages() {
+  const s = {};
+  STAGE_DEFS.forEach(sd => {
+    s[sd.key] = sd.type === 'sc' ? { start: null, complete: null, remark: '' } : { done: null, remark: '' };
+  });
+  return s;
+}
+
+function startInstantDemo(compLabel, userRole = 'admin', noteText = 'Demo Mode active') {
+  if (started) return;
+  started = true;
+  demoMode = true;
+  role = userRole;
+  company = compLabel || 'Factory';
+  const rl = role.charAt(0).toUpperCase() + role.slice(1);
+  document.getElementById('role-tag').textContent = company + ' (' + rl + ' • Demo)';
+  document.getElementById('gate').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  if (!sites.length) {
+    const now = Date.now();
+    sites = [{ id: 's_demo_1', name: 'Sample Site - Ahmedabad', createdAt: now }];
+    areas = [{ id: 'a_demo_1', site: 'Sample Site - Ahmedabad', name: 'Kitchen & Wardrobe', createdAt: now + 1 }];
+    items = [{
+      id: 'it_demo_1',
+      site: 'Sample Site - Ahmedabad',
+      area: 'Kitchen & Wardrobe',
+      name: 'Tall Pantry Unit',
+      extFinish: 'Walnut Matte',
+      intFinish: 'Frost White',
+      stages: emptyStages(),
+      createdAt: now + 2
+    }];
+  }
+  render();
+  setStatus(noteText);
+}
+
+function setMode(m) {
+  mode = m;
+  const titles = {
+    login: 'Log in with Company Name',
+    create: 'Create factory account',
+    join: 'Join with invite code'
+  };
+  const labels = {
+    login: 'Log in',
+    create: 'Create & Open App',
+    join: 'Join & Open App'
+  };
+  document.getElementById('mode-title').textContent = titles[m];
+  document.getElementById('pw-btn').textContent = labels[m];
+  document.getElementById('g-code').style.display = m === 'join' ? 'block' : 'none';
+  document.getElementById('co').placeholder = m === 'join'
+    ? 'Your name / label (e.g. Supervisor)'
+    : 'Company name';
+  setMsg('');
+}
+
+async function checkServerStatus() {
+  setMsg('Checking server...', true);
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/health`, {
+      method: 'GET',
+      headers: { apikey: SUPABASE_ANON_KEY },
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (res.ok || res.status === 401) {
+      setMsg('Server reachable! Company Name & Password ready.', true);
+    } else {
+      setMsg(`Server status ${res.status}. Check Supabase project.`);
+    }
+  } catch (err) {
+    setMsg('Server unreachable. Check Supabase project status.');
+  }
+}
+
+document.querySelectorAll('.glinks [data-mode]').forEach(a => {
+  a.addEventListener('click', () => setMode(a.getAttribute('data-mode')));
+});
+document.getElementById('pw-btn').addEventListener('click', submitGate);
+document.getElementById('check-btn').addEventListener('click', checkServerStatus);
+['co', 'pw', 'g-code'].forEach(id => {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitGate();
+  });
+});
+
+async function submitGate() {
+  const compInput = document.getElementById('co').value.trim();
+  const password = document.getElementById('pw').value;
+  if (!compInput) {
+    setMsg(mode === 'join' ? 'Enter a name or label' : 'Enter company name');
+    return;
+  }
+  if (!password) { setMsg('Enter password'); return; }
+  if (mode !== 'login' && password.length < 6) {
+    setMsg('Password must be at least 6 characters');
+    return;
+  }
+  if (!sb) {
+    setMsg('Database client not initialized. Reload page.');
+    return;
+  }
+
+  setMsg('Please wait...', true);
+
+  try {
+    if (mode === 'login') {
+      const authKey = companyToAuthKey(compInput);
+      const { data, error } = await sb.auth.signInWithPassword({ email: authKey, password });
+      if (error) {
+        if (/invalid login credentials/i.test(error.message)) {
+          setMsg('Invalid company name or password.');
+          return;
+        }
+        setMsg('Login failed: ' + error.message);
+        return;
+      }
+      await enter(data.user);
+    } else if (mode === 'create' || mode === 'join') {
+      const code = document.getElementById('g-code').value.trim();
+      if (mode === 'join' && !code) { setMsg('Enter your invite code'); return; }
+
+      const slug = mode === 'join'
+        ? (companyToAuthKey(compInput).split('@')[0] + '-' + Math.random().toString(36).slice(2, 7))
+        : companyToAuthKey(compInput).split('@')[0];
+      const authKey = slug + '@factory-account.com';
+
+      const meta = mode === 'create'
+        ? { company_name: compInput }
+        : { invite_code: code, member_label: compInput };
+
+      const { data, error } = await sb.auth.signUp({
+        email: authKey,
+        password,
+        options: { data: meta, emailRedirectTo: APP_URL }
+      });
+
+      if (error) {
+        if (/already registered|exists/i.test(error.message)) {
+          setMsg('Account already exists. Use "Log in".');
+          return;
+        }
+        setMsg('Sign up failed: ' + error.message);
+        return;
+      }
+
+      if (data && data.session && data.user) {
+        await enter(data.user);
+      } else {
+        const { data: loginData, error: loginErr } = await sb.auth.signInWithPassword({
+          email: authKey,
+          password
+        });
+        if (loginErr || !loginData.user) {
+          setMsg('Account created, but auto-login failed: ' + (loginErr ? loginErr.message : 'Check Supabase Confirm email setting'));
+          return;
+        }
+        await enter(loginData.user);
+      }
+    }
+  } catch (err) {
+    setMsg('Error: ' + (err && err.message ? err.message : String(err)));
+  }
+}
+
+async function enter(user) {
+  if (started || !user || !sb) return;
+  try {
+    let { data: m, error } = await sb
+      .from('members')
+      .select('role, companies(name)')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (!m && !error) {
+      const metaName = (user.user_metadata && (user.user_metadata.company_name || user.user_metadata.member_label)) || document.getElementById('co').value.trim() || 'Factory';
+      const inviteCode = user.user_metadata && user.user_metadata.invite_code ? String(user.user_metadata.invite_code).trim().toUpperCase() : '';
+
+      if (!inviteCode) {
+        const { data: comp, error: compErr } = await sb
+          .from('companies')
+          .insert({ name: metaName })
+          .select('id, name')
+          .single();
+
+        if (!compErr && comp) {
+          const { error: memErr } = await sb
+            .from('members')
+            .insert({ company_id: comp.id, user_id: user.id, email: user.email, role: 'admin' });
+
+          if (!memErr) {
+            const retry = await sb
+              .from('members')
+              .select('role, companies(name)')
+              .eq('user_id', user.id)
+              .maybeSingle();
+            m = retry.data;
+            error = retry.error;
+          } else {
+            error = memErr;
+          }
+        } else if (compErr) {
+          error = compErr;
+        }
+      }
+    }
+
+    if (error) {
+      const msg = String(error.message || '');
+      if (/relation .* does not exist|schema cache|could not find the table|permission denied/i.test(msg)) {
+        const label = (user.user_metadata && user.user_metadata.company_name) || document.getElementById('co').value.trim() || 'Factory';
+        startInstantDemo(label, 'admin', 'Database RLS/trigger setup pending — opened in Demo Mode. Run supabase_setup.sql in SQL Editor.');
+        return;
+      }
+      setMsg('Database error: ' + msg);
+      return;
+    }
+
+    if (!m) {
+      const label = (user.user_metadata && user.user_metadata.company_name) || document.getElementById('co').value.trim() || 'Factory';
+      startInstantDemo(label, 'admin', 'Company link pending — opened in Demo Mode. Check SQL trigger/policies.');
+      return;
+    }
+
+    started = true;
+    role = m.role;
+    company = (m.companies && m.companies.name) || '';
+    const rl = role.charAt(0).toUpperCase() + role.slice(1);
+    document.getElementById('role-tag').textContent = (company ? company + ' ' : '') + '(' + rl + ')';
+    document.getElementById('gate').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    startApp();
+    if (role === 'admin') {
+      document.getElementById('team').style.display = 'block';
+      await loadTeam();
+    }
+  } catch (err) {
+    setMsg('Verification failed: ' + (err && err.message ? err.message : String(err)));
+  }
+}
+
+async function logout() {
+  try {
+    if (sb) await sb.auth.signOut();
+  } catch (e) {}
+  location.href = APP_URL || location.pathname;
+}
+
+async function loadTeam() {
+  if (!sb) return;
+  try {
+    const [m, i] = await Promise.all([
+      sb.from('members').select('email, role'),
+      sb.from('invites').select('code, role, expires_at').is('used_by', null).gt('expires_at', new Date().toISOString())
+    ]);
+    let h = '<b>Members</b><br>' + ((m.data || []).map(x => esc((x.email || '').replace(/@factory-account\.com$/i, '')) + ' — ' + esc(x.role)).join('<br>') || 'None');
+    h += '<br><b>Open invite codes</b> (one-time, valid 7 days)<br>' + ((i.data || []).map(x => '<code>' + esc(x.code) + '</code> — ' + esc(x.role)).join('<br>') || 'None');
+    document.getElementById('team-list').innerHTML = h;
+  } catch (err) {
+    setStatus('Team load failed: ' + (err && err.message ? err.message : String(err)), true);
+  }
+}
+
+document.getElementById('inv-btn').addEventListener('click', async () => {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.rpc('create_invite', { p_role: document.getElementById('inv-role').value });
+    if (error) { setStatus('Could not create invite: ' + error.message, true); return; }
+    setStatus('Invite code: ' + data);
+    await loadTeam();
+  } catch (err) {
+    setStatus('Invite error: ' + (err && err.message ? err.message : String(err)), true);
+  }
+});
+
+if (sb) {
+  sb.auth.getSession().then(({ data }) => {
+    if (data && data.session) enter(data.session.user);
+  }).catch(() => {});
+}
+
+let sites = [], areas = [], items = [];
+let view = 'sites';
+let curSite = null, curArea = null;
+let remarkDrafts = {};
+const dbPromise = Promise.resolve(makeDb());
+const downloadsPromise = Promise.resolve({
+  save: async ({ filename, data }) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+});
+
+function setStatus(text, isErr) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  el.className = 'status' + (isErr ? ' err' : '');
+}
+
+function esc(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function fmtDT(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) + ' ' +
+         d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtD(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function newId(p) {
+  return p + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+}
+
+async function dbCall(fn) {
+  try {
+    if (demoMode) {
+      await fn({
+        doc(path) {
+          const [table, id] = path.split('/');
+          return {
+            async set(d) {
+              const row = { id, ...d };
+              if (table === 'sites') sites.push(row);
+              if (table === 'areas') areas.push(row);
+              if (table === 'items') items.push(row);
+              render();
+            },
+            async delete() {
+              if (table === 'sites') sites = sites.filter(x => x.id !== id);
+              if (table === 'areas') areas = areas.filter(x => x.id !== id);
+              if (table === 'items') items = items.filter(x => x.id !== id);
+              render();
+            },
+            async update(p) {
+              const stage = Object.keys(p.stages)[0];
+              const f = p.stages[stage];
+              const field = Object.keys(f)[0];
+              const target = items.find(x => x.id === id);
+              if (target) {
+                target.stages = target.stages || emptyStages();
+                target.stages[stage] = target.stages[stage] || {};
+                target.stages[stage][field] = f[field];
+              }
+              render();
+            }
+          };
+        }
+      });
+      return;
+    }
+    const db = await dbPromise;
+    if (!db) { setStatus('Could not connect, please reload the page', true); return; }
+    await fn(db);
+  } catch (e) {
+    setStatus('Failed: ' + (e && e.code ? e.code : (e && e.message ? e.message : String(e))), true);
+  }
+}
+
+function renderCrumb() {
+  const el = document.getElementById('crumb-area');
+  if (view === 'sites') { el.innerHTML = ''; return; }
+  if (view === 'areas') {
+    el.innerHTML = `<div class="crumb"><button class="back" data-nav="sites">← Sites</button><div class="path">${esc(curSite)}</div></div>`;
+  } else {
+    el.innerHTML = `<div class="crumb"><button class="back" data-nav="areas">← ${esc(curSite)}</button><div class="path">${esc(curArea)}</div></div>`;
+  }
+  el.querySelectorAll('[data-nav]').forEach(b => b.addEventListener('click', () => {
+    view = b.getAttribute('data-nav');
+    if (view === 'sites') { curSite = null; curArea = null; }
+    if (view === 'areas') { curArea = null; }
+    render();
+  }));
+}
+
+function renderAddBar() {
+  const el = document.getElementById('add-area');
+  if (role !== 'admin') { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'flex';
+  if (view === 'items') {
+    el.innerHTML = `<input id="add-input" placeholder="Item name">
+      <input id="add-ext" placeholder="Ext Finish (e.g. Walnut)">
+      <input id="add-int" placeholder="Int Finish (e.g. White)">
+      <button class="addbtn" id="add-btn">+ Add</button>`;
+  } else {
+    const ph = view === 'sites' ? 'New site name' : 'New area name';
+    el.innerHTML = `<input id="add-input" placeholder="${ph}"><button class="addbtn" id="add-btn">+ Add</button>`;
+  }
+  document.getElementById('add-btn').addEventListener('click', doAdd);
+  document.getElementById('add-input').addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
+}
+
+async function doAdd() {
+  const inputEl = document.getElementById('add-input');
+  const val = inputEl ? inputEl.value.trim() : '';
+  if (!val) { setStatus('Please enter a name', true); return; }
+
+  if (view === 'sites') {
+    await dbCall(async db => { await db.doc('sites/' + newId('s')).set({ name: val, createdAt: Date.now() }); });
+  } else if (view === 'areas') {
+    await dbCall(async db => { await db.doc('areas/' + newId('a')).set({ site: curSite, name: val, createdAt: Date.now() }); });
+  } else {
+    await dbCall(async db => {
+      const extEl = document.getElementById('add-ext');
+      const intEl = document.getElementById('add-int');
+      const ext = extEl ? extEl.value.trim() : '';
+      const intf = intEl ? intEl.value.trim() : '';
+      await db.doc('items/' + newId('it')).set({
+        site: curSite,
+        area: curArea,
+        name: val,
+        extFinish: ext,
+        intFinish: intf,
+        stages: emptyStages(),
+        createdAt: Date.now()
+      });
+    });
+  }
+
+  if (document.getElementById('add-input')) document.getElementById('add-input').value = '';
+  if (document.getElementById('add-ext')) document.getElementById('add-ext').value = '';
+  if (document.getElementById('add-int')) document.getElementById('add-int').value = '';
+  setStatus('Added');
+}
+
+function render() {
+  renderCrumb();
+  renderAddBar();
+  const btn = document.getElementById('export-btn');
+  if (view === 'items') btn.textContent = '⬇ ' + curSite + ' - ' + curArea + ' - Export to Excel';
+  else if (view === 'areas') btn.textContent = '⬇ ' + curSite + ' - Export to Excel';
+  else btn.textContent = '⬇ Export All Sites to Excel';
+
+  const list = document.getElementById('list');
+
+  if (view === 'sites') {
+    if (!sites.length) { list.innerHTML = '<div class="empty">No sites yet. Add one above.</div>'; return; }
+    list.innerHTML = '<div class="grid">' + sites.map(s => `
+      <div class="folder" data-open="${esc(s.name)}"><div class="fname">${esc(s.name)}</div>${role === 'admin' ? `<button class="del" data-del-site="${s.id}">✕</button>` : ''}</div>
+    `).join('') + '</div>';
+    list.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del-site]')) return;
+      curSite = el.getAttribute('data-open');
+      view = 'areas';
+      render();
+    }));
+    list.querySelectorAll('[data-del-site]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dbCall(async db => { await db.doc('sites/' + el.getAttribute('data-del-site')).delete(); });
+    }));
+  } else if (view === 'areas') {
+    const filtered = areas.filter(a => a.site === curSite);
+    if (!filtered.length) { list.innerHTML = '<div class="empty">No areas in this site yet. Add one above.</div>'; return; }
+    list.innerHTML = '<div class="grid">' + filtered.map(a => `
+      <div class="folder" data-open="${esc(a.name)}"><div class="fname">${esc(a.name)}</div>${role === 'admin' ? `<button class="del" data-del-area="${a.id}">✕</button>` : ''}</div>
+    `).join('') + '</div>';
+    list.querySelectorAll('[data-open]').forEach(el => el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-del-area]')) return;
+      curArea = el.getAttribute('data-open');
+      view = 'items';
+      render();
+    }));
+    list.querySelectorAll('[data-del-area]').forEach(el => el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dbCall(async db => { await db.doc('areas/' + el.getAttribute('data-del-area')).delete(); });
+    }));
+  } else {
+    const filtered = items.filter(it => it.site === curSite && it.area === curArea);
+    if (!filtered.length) { list.innerHTML = '<div class="empty">No items in this area yet. Add one above.</div>'; return; }
+    list.innerHTML = '<div class="item-grid">' + filtered.map(it => {
+      const cols = STAGE_DEFS.map(sd => {
+        const v = (it.stages && it.stages[sd.key]) || {};
+        const draftKey = it.id + '__' + sd.key;
+        if (remarkDrafts[draftKey] === undefined) remarkDrafts[draftKey] = v.remark || '';
+        let body;
+        if (sd.type === 'sc') {
+          body = (v.start ? `<div class="sbtn done">S: ${fmtDT(v.start)}</div>` : `<button class="sbtn" data-item="${it.id}" data-stage="${sd.key}" data-field="start">Start</button>`) +
+                 (v.complete ? `<div class="sbtn done">C: ${fmtDT(v.complete)}</div>` : `<button class="sbtn" data-item="${it.id}" data-stage="${sd.key}" data-field="complete">Complete</button>`);
+        } else {
+          body = v.done ? `<div class="sbtn done">Done: ${fmtD(v.done)}</div>` : `<button class="sbtn" data-item="${it.id}" data-stage="${sd.key}" data-field="done">Mark Done</button>`;
+        }
+        const canUpd = role !== 'viewer';
+        if (!canUpd) {
+          body = body.replace(/<button class="sbtn"[^>]*>(.*?)<\/button>/g, (m, l) => '<div class="sbtn">' + (l === 'Mark Done' ? 'Done' : l) + ': pending</div>');
+          body = body.replace('>S: ', '>Start: ').replace('>C: ', '>Complete: ');
+        }
+        body += `<textarea class="remark" data-remark-item="${it.id}" data-remark-stage="${sd.key}" placeholder="${canUpd ? 'Remark (e.g. on hold)' : 'No remark'}" ${canUpd ? '' : 'readonly'}>${esc(remarkDrafts[draftKey])}</textarea>
+                 ${canUpd ? `<button class="rsave" data-rsave-item="${it.id}" data-rsave-stage="${sd.key}">Save Remark</button>` : ''}`;
+        return `<div class="stage-col"><div class="stage-head">${sd.label}</div>${body}</div>`;
+      }).join('');
+      return `<div class="item-card">
+        <div class="item-title"><span>${esc(it.name)}${it.extFinish ? ` (Ext-${esc(it.extFinish)})` : ''}${it.intFinish ? ` (Int Finish-${esc(it.intFinish)})` : ''}</span>${role === 'admin' ? `<button class="del" data-del-item="${it.id}">✕</button>` : ''}</div>
+        <div class="table-scroll">${cols}</div>
+      </div>`;
+    }).join('') + '</div>';
+
+    list.querySelectorAll('[data-remark-item]').forEach(el => el.addEventListener('input', () => {
+      remarkDrafts[el.getAttribute('data-remark-item') + '__' + el.getAttribute('data-remark-stage')] = el.value;
+    }));
+    list.querySelectorAll('[data-rsave-item]').forEach(el => el.addEventListener('click', () => {
+      const itemId = el.getAttribute('data-rsave-item'), stage = el.getAttribute('data-rsave-stage');
+      const val = remarkDrafts[itemId + '__' + stage] || '';
+      dbCall(async db => { await db.doc('items/' + itemId).update({ stages: { [stage]: { remark: val } } }); });
+    }));
+    list.querySelectorAll('[data-field]').forEach(el => el.addEventListener('click', () => {
+      const itemId = el.getAttribute('data-item'), stage = el.getAttribute('data-stage'), field = el.getAttribute('data-field');
+      dbCall(async db => { await db.doc('items/' + itemId).update({ stages: { [stage]: { [field]: Date.now() } } }); });
+    }));
+    list.querySelectorAll('[data-del-item]').forEach(el => el.addEventListener('click', () => {
+      dbCall(async db => { await db.doc('items/' + el.getAttribute('data-del-item')).delete(); });
+    }));
+  }
+  setStatus('Live updated');
+}
+
+function csvEscape(v) {
+  v = (v === null || v === undefined) ? '' : String(v);
+  if (/[",\n]/.test(v)) return '"' + v.replace(/"/g, '""') + '"';
+  return v;
+}
+
+async function exportCsv() {
+  let scopeItems, titleLine, fileTag;
+  if (view === 'items') {
+    scopeItems = items.filter(it => it.site === curSite && it.area === curArea);
+    titleLine = curSite + ' - ' + curArea;
+    fileTag = curSite + '-' + curArea;
+  } else if (view === 'areas') {
+    scopeItems = items.filter(it => it.site === curSite);
+    titleLine = curSite;
+    fileTag = curSite;
+  } else {
+    scopeItems = items;
+    titleLine = 'All Sites';
+    fileTag = 'all-sites';
+  }
+
+  const now = new Date();
+  const exportedOn = now.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) + ' ' +
+                     now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+  const header = ['Site', 'Area', 'Item', 'Ext Finish', 'Int Finish'];
+  STAGE_DEFS.forEach(sd => {
+    if (sd.type === 'sc') header.push(sd.label + ' Start', sd.label + ' Complete', sd.label + ' Remark');
+    else header.push(sd.label + ' Done', sd.label + ' Remark');
+  });
+
+  const rows = [[titleLine], ['Exported on: ' + exportedOn], [], header];
+  scopeItems.forEach(it => {
+    const row = [it.site, it.area, it.name, it.extFinish || '', it.intFinish || ''];
+    STAGE_DEFS.forEach(sd => {
+      const v = (it.stages && it.stages[sd.key]) || {};
+      if (sd.type === 'sc') row.push(fmtDT(v.start), fmtDT(v.complete), v.remark || '');
+      else row.push(fmtD(v.done), v.remark || '');
+    });
+    rows.push(row);
+  });
+
+  const csv = '\uFEFF' + rows.map(r => r.map(csvEscape).join(',')).join('\r\n');
+  const dl = await downloadsPromise;
+  if (!dl) { setStatus('Download is not available', true); return; }
+  const safeTag = fileTag.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const dateTag = now.toISOString().slice(0, 10);
+  try {
+    await dl.save({ filename: 'production-tracker-' + safeTag + '-' + dateTag + '.csv', data: csv });
+    setStatus('Exported');
+  } catch (e) {
+    setStatus('Export failed: ' + (e && e.code ? e.code : (e && e.message ? e.message : String(e))), true);
+  }
+}
+
+document.getElementById('export-btn').addEventListener('click', exportCsv);
+document.getElementById('logout-btn').addEventListener('click', logout);
+
+function startApp() {
+  if (!sb) { setStatus('Supabase client not initialized', true); return; }
+  setStatus('Connecting...');
+  const load = async () => {
+    try {
+      const out = {};
+      for (const t of ['sites', 'areas', 'items']) {
+        const { data, error } = await sb.from(t).select('*').order('createdAt');
+        if (error) { setStatus('Error: ' + error.message, true); return; }
+        out[t] = data || [];
+      }
+      sites = out.sites;
+      areas = out.areas;
+      items = out.items;
+      render();
+    } catch (err) {
+      setStatus('Sync error: ' + (err && err.message ? err.message : String(err)), true);
+    }
+  };
+  load().then(() => setStatus('Ready'));
+  sb.channel('tracker').on('postgres_changes', { event: '*', schema: 'public' }, load).subscribe();
+  setInterval(load, 30000);
+}
+</script>
+</body>
+</html>
